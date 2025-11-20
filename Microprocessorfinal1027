@@ -1,0 +1,262 @@
+.model small
+.stack 100h
+
+.data
+msg1 db 10,13,'Enter first number: $'
+msg2 db 10,13,'Enter second number: $'
+msg3 db 10,13,'Choose operation:',10,13,'1. Addition',10,13,'2. Subtraction',10,13,'3. Multiplication',10,13,'4. Division',10,13,'5. Power (x^y)',10,13,'6. Square Root',10,13,'7. Factorial',10,13,'8. Modulus',10,13,'Choice: $'
+msg4 db 10,13,'Result: $'
+msg5 db 10,13,'Invalid choice!$'
+msg6 db 10,13,'Square Root of: $'
+msg7 db 10,13,'Factorial of: $'
+msg8 db 10,13,'Modulus Result: $'
+newline db 10,13,'$'
+
+num1 dw ?
+num2 dw ?
+result dw ?
+temp dw ?
+
+.code
+main proc
+    mov ax, @data
+    mov ds, ax
+    
+    ; Display operation menu
+    mov ah, 9
+    lea dx, msg3
+    int 21h
+    
+    ; Get user choice
+    mov ah, 1
+    int 21h
+    
+    cmp al, '1'
+    je addition
+    cmp al, '2'
+    je subtraction
+    cmp al, '3'
+    je multiplication
+    cmp al, '4'
+    je division
+    cmp al, '5'
+    je power_calc
+    cmp al, '6'
+    je square_root
+    cmp al, '7'
+    je factorial_calc
+    cmp al, '8'
+    je modulus_calc
+    
+    ; Invalid choice
+    mov ah, 9
+    lea dx, msg5
+    int 21h
+    jmp exit
+
+addition:
+    call get_two_numbers
+    mov ax, num1
+    add ax, num2
+    mov result, ax
+    jmp display_result
+
+subtraction:
+    call get_two_numbers
+    mov ax, num1
+    sub ax, num2
+    mov result, ax
+    jmp display_result
+
+multiplication:
+    call get_two_numbers
+    mov ax, num1
+    imul num2
+    mov result, ax
+    jmp display_result
+
+division:
+    call get_two_numbers
+    cmp num2, 0
+    je division_error
+    mov dx, 0
+    mov ax, num1
+    idiv num2
+    mov result, ax
+    jmp display_result
+division_error:
+    mov ah, 9
+    lea dx, invalid_div
+    int 21h
+    jmp exit
+
+power_calc:
+    call get_two_numbers
+    call calculate_power
+    jmp display_result
+
+square_root:
+    call get_one_number
+    call calculate_sqrt
+    jmp display_result
+
+factorial_calc:
+    call get_one_number
+    call calculate_factorial
+    jmp display_result
+
+modulus_calc:
+    call get_two_numbers
+    mov dx, 0
+    mov ax, num1
+    idiv num2
+    mov result, dx
+    jmp display_modulus
+
+display_result:
+    mov ah, 9
+    lea dx, msg4
+    int 21h
+    mov ax, result
+    call print_number
+    jmp exit
+
+display_modulus:
+    mov ah, 9
+    lea dx, msg8
+    int 21h
+    mov ax, result
+    call print_number
+    jmp exit
+
+exit:
+    mov ah, 4ch
+    int 21h
+main endp
+
+; Get two numbers procedure
+get_two_numbers proc
+    mov ah, 9
+    lea dx, msg1
+    int 21h
+    call input_number
+    mov num1, bx
+    
+    mov ah, 9
+    lea dx, msg2
+    int 21h
+    call input_number
+    mov num2, bx
+    ret
+get_two_numbers endp
+
+; Get one number procedure
+get_one_number proc
+    mov ah, 9
+    lea dx, msg1
+    int 21h
+    call input_number
+    mov num1, bx
+    ret
+get_one_number endp
+
+; Input number procedure
+input_number proc
+    mov bx, 0
+input_loop:
+    mov ah, 1
+    int 21h
+    cmp al, 13
+    je input_done
+    sub al, '0'
+    mov cl, al
+    mov ch, 0
+    mov ax, bx
+    mov dx, 10
+    mul dx
+    add ax, cx
+    mov bx, ax
+    jmp input_loop
+input_done:
+    ret
+input_number endp
+
+; Print number procedure
+print_number proc
+    mov cx, 0
+    mov bx, 10
+    
+    cmp ax, 0
+    jge positive
+    neg ax
+    push ax
+    mov ah, 2
+    mov dl, '-'
+    int 21h
+    pop ax
+    
+positive:
+    mov dx, 0
+    div bx
+    push dx
+    inc cx
+    cmp ax, 0
+    jne positive
+    
+print_loop:
+    pop dx
+    add dl, '0'
+    mov ah, 2
+    int 21h
+    loop print_loop
+    ret
+print_number endp
+
+; Power calculation procedure
+calculate_power proc
+    mov ax, 1
+    mov cx, num2
+    cmp cx, 0
+    je power_done
+power_loop:
+    imul num1
+    loop power_loop
+power_done:
+    mov result, ax
+    ret
+calculate_power endp
+
+; Square root calculation procedure
+calculate_sqrt proc
+    mov ax, num1
+    mov bx, 1
+    mov cx, 0
+sqrt_loop:
+    sub ax, bx
+    jc sqrt_done
+    inc cx
+    add bx, 2
+    jmp sqrt_loop
+sqrt_done:
+    mov result, cx
+    ret
+calculate_sqrt endp
+
+; Factorial calculation procedure
+calculate_factorial proc
+    mov ax, 1
+    mov cx, num1
+    cmp cx, 0
+    je fact_done
+fact_loop:
+    imul cx
+    loop fact_loop
+fact_done:
+    mov result, ax
+    ret
+calculate_factorial endp
+
+; Data section continued
+invalid_div db 10,13,'Error: Division by zero!$'
+
+end main
